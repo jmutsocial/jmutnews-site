@@ -123,6 +123,7 @@ footer{background:var(--roxo-escuro);color:#fff}
 .materia .texto{font-size:17px;line-height:1.75;color:#26262e}
 .materia .texto p{margin-bottom:18px}
 .partilhar{display:flex;gap:10px;margin:26px 0;flex-wrap:wrap}
+.ler-mais{margin:6px 0 10px}
 /* Páginas legais */
 .legal{width:100%;max-width:780px;margin:0 auto;padding:34px 20px 18px}
 .legal h1{color:var(--roxo);font-size:clamp(28px,4.4vw,40px);line-height:1.15;font-weight:800;margin-bottom:8px}
@@ -263,8 +264,8 @@ async function vistaInicio(){
   const resto = materias.filter(m=>m.id!==destaque.id);
   const relacionadas = resto.slice(0,3);
   const ultimas = resto.slice(0,8);
-  const maisLidas = [...materias].sort((a,b)=>(b.visualizacoes||0)-(a.visualizacoes||0)).slice(0,4);
-  const porCategoria = CATEGORIAS.map(c=>({c, lista:materias.filter(m=>m.categoria===c).slice(0,4)})).filter(x=>x.lista.length);
+  const maisLidas = [...resto].sort((a,b)=>(b.visualizacoes||0)-(a.visualizacoes||0)).slice(0,4);
+  const porCategoria = CATEGORIAS.map(c=>({c, lista:resto.filter(m=>m.categoria===c).slice(0,4)})).filter(x=>x.lista.length);
   app.innerHTML = `<div class="wrap">
     ${CONFIGURADO?"":`<div class="aviso">Pré-visualização com matérias de exemplo. Liga o Supabase seguindo o LEIA-ME para publicar de verdade.</div>`}
     <section class="manchete${(!String(configAtual.ao_vivo_url||"").trim() && !destaque.foto_url) ? " sem-live-sem-foto" : ""}"><div>
@@ -274,16 +275,16 @@ async function vistaInicio(){
       <div class="relacionadas">${relacionadas.map(m=>`<a href="#/materia/${esc(m.slug)}">${esc(m.titulo)}</a>`).join("")}</div>
       <div class="meta">JMUT News · ${dataFmt(destaque.publicado_em)}</div>
     </div>${String(configAtual.ao_vivo_url||"").trim() ? `<div>${embedAoVivo()}</div>` : (destaque.foto_url ? `<div><a class="manchete-foto" href="#/materia/${esc(destaque.slug)}">${fotoHtml(destaque)}</a></div>` : "")}</section>
-    <div class="seccao-titulo"><h2>Últimas Notícias</h2></div>
-    <section class="grelha">${ultimas.map(cartao).join("")}</section>
-    <div class="duas-colunas"><div>
+    ${ultimas.length ? `<div class="seccao-titulo"><h2>Últimas Notícias</h2></div>
+    <section class="grelha">${ultimas.map(cartao).join("")}</section>` : ""}
+    ${(porCategoria.length || maisLidas.length) ? `<div class="duas-colunas"><div>
       ${porCategoria.map(({c,lista})=>`
         <div class="seccao-titulo"><h2>${esc(c)}</h2><a href="#/secao/${slugCat(c)}">Ver mais ›</a></div>
         <section class="grelha" style="grid-template-columns:repeat(2,1fr)">${lista.map(cartao).join("")}</section>`).join("")}
-    </div><aside>
+    </div>${maisLidas.length ? `<aside>
       <div class="seccao-titulo"><h2>Mais Lidas</h2></div>
       <div class="mais-lidas">${maisLidas.map((m,i)=>`<a href="#/materia/${esc(m.slug)}"><span class="num">${i+1}</span><span><h3>${esc(m.titulo)}</h3><span class="meta">${esc(m.categoria)}</span></span></a>`).join("")}</div>
-    </aside></div>
+    </aside>` : ""}</div>` : ""}
   </div>`;
 }
 
@@ -305,19 +306,52 @@ async function vistaMateria(slug){
   else m = EXEMPLOS.find(x=>x.slug===slug);
   if(!m){ app.innerHTML = `<div class="wrap vazio">Matéria não encontrada.</div>`; return; }
   document.title = m.titulo + " — JMUT News";
-  const paragrafos = String(m.texto||"").split(/\n\s*\n/).map(p=>`<p>${esc(p).replace(/\n/g,"<br>")}</p>`).join("");
+  const blocos = String(m.texto||"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+  const paraHtml = lista => lista.map(p=>`<p>${esc(p).replace(/\n/g,"<br>")}</p>`).join("");
+  const textoCompleto = paraHtml(blocos);
+  const totalCaracteres = blocos.join(" ").length;
+  const textoLongo = totalCaracteres > 900 || blocos.length > 3;
+  let textoInicial = textoCompleto;
+  if(textoLongo){
+    if(blocos.length > 1){
+      let acumulado = 0; const previa = [];
+      for(const bloco of blocos){
+        if(previa.length && (previa.length >= 2 || acumulado + bloco.length > 700)) break;
+        previa.push(bloco); acumulado += bloco.length;
+      }
+      textoInicial = paraHtml(previa);
+    } else {
+      const corte = blocos[0].slice(0, 560);
+      const fimFrase = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("! "), corte.lastIndexOf("? "));
+      const fimPalavra = corte.lastIndexOf(" ");
+      const limite = fimFrase > 320 ? fimFrase + 1 : (fimPalavra > 0 ? fimPalavra : corte.length);
+      textoInicial = `<p>${esc(blocos[0].slice(0, limite).trim())}…</p>`;
+    }
+  }
   app.innerHTML = `<article class="materia">
     <span class="etiqueta">${esc(m.categoria)}</span>
     <h1>${esc(m.titulo)}</h1>
     <p class="resumo">${esc(m.resumo)}</p>
     <div class="meta">JMUT News · ${dataFmt(m.publicado_em)}</div>
     ${fotoHtml(m)}
-    <div class="texto">${paragrafos}</div>
+    <div class="texto" id="textoMateria">${textoInicial}</div>
+    ${textoLongo ? `<button class="btn contorno pequeno ler-mais" id="btnLerMais" type="button" aria-expanded="false">Ler mais</button>` : ""}
     <div class="partilhar">
       <button class="btn roxo pequeno" id="btnPartilhar">Partilhar</button>
       <a class="btn contorno pequeno" href="#/secao/${slugCat(m.categoria)}">Mais de ${esc(m.categoria)}</a>
       <a class="btn contorno pequeno" href="#/">Voltar ao início</a>
     </div></article>`;
+  const btnLerMais = document.getElementById("btnLerMais");
+  if(btnLerMais){
+    let expandido = false;
+    btnLerMais.onclick = () => {
+      expandido = !expandido;
+      document.getElementById("textoMateria").innerHTML = expandido ? textoCompleto : textoInicial;
+      btnLerMais.textContent = expandido ? "Ler menos" : "Ler mais";
+      btnLerMais.setAttribute("aria-expanded", String(expandido));
+      if(!expandido) document.getElementById("textoMateria").scrollIntoView({behavior:"smooth", block:"start"});
+    };
+  }
   const urlPartilha = PARTILHA_BASE ? PARTILHA_BASE + encodeURIComponent(m.slug) : location.href;
   document.getElementById("btnPartilhar").onclick = async () => {
     const dados = {title:m.titulo, text:m.titulo + " — JMUT News", url:urlPartilha};
