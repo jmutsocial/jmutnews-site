@@ -1,0 +1,101 @@
+// JMUT News — partilha por matéria
+// Supabase Edge Function chamada "partilhar".
+// O WhatsApp/Facebook lê esta página e vê foto + título da matéria;
+// a pessoa que clica é levada para a matéria no site.
+// A foto guardada como data URI é servida por URL próprio (?m=slug&foto=1),
+// porque o WhatsApp não aceita og:image em base64.
+// Sem segredos: usa só a chave publishable (pública) e a porta api().
+
+const SUPABASE_URL = "https://tvwxarfvymxedyiegnsr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_142PfX9h9V-EAL50zp5E8g_skPUW6AI";
+const SITE = "https://noticias.jmutsocial.com.br";
+const IMAGEM_OFICIAL = SITE + "/partilha-jmut-news.jpg";
+
+const esc = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"]/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
+
+async function buscarMateria(slug: string) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/api", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_KEY,
+      Authorization: "Bearer " + SUPABASE_KEY,
+    },
+    body: JSON.stringify({ p: { acao: "materia", slug } }),
+  });
+  const j = await r.json().catch(() => null);
+  return j?.materia || null;
+}
+
+Deno.serve(async (req) => {
+  const url = new URL(req.url);
+  const slug = url.searchParams.get("m") || "";
+  const querFoto = url.searchParams.get("foto") === "1";
+
+  let m = null;
+  if (slug) {
+    try { m = await buscarMateria(slug); } catch (_e) { /* mantém oficiais */ }
+  }
+
+  // Pedido da foto: devolve os bytes da imagem da matéria.
+  if (querFoto) {
+    const foto = m?.foto_url || "";
+    const dataUri = foto.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+    if (dataUri) {
+      const binario = atob(dataUri[2].replace(/\s/g, ""));
+      const bytes = new Uint8Array(binario.length);
+      for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+      return new Response(bytes, {
+        headers: {
+          "Content-Type": dataUri[1],
+          "Cache-Control": "public, max-age=86400",
+        },
+      });
+    }
+    if (/^https?:\/\//.test(foto)) {
+      return Response.redirect(foto, 302);
+    }
+    return Response.redirect(IMAGEM_OFICIAL, 302);
+  }
+
+  let titulo = "JMUT News — 24/24 na órbita da Mensagem do Último Tempo";
+  let descricao = "Mensagem, entrevistas, testemunhos e transmissões ao vivo.";
+  let imagem = IMAGEM_OFICIAL;
+  const destino = slug ? `${SITE}/#/materia/${encodeURIComponent(slug)}` : SITE + "/";
+
+  if (m) {
+    titulo = `${m.titulo} — JMUT News`;
+    descricao = m.resumo || descricao;
+    if (m.foto_url) {
+      imagem = /^https?:\/\//.test(m.foto_url)
+        ? m.foto_url
+        : `${url.origin}${url.pathname}?m=${encodeURIComponent(slug)}&foto=1`;
+    }
+  }
+
+  const html = `<!DOCTYPE html><html lang="pt"><head><meta charset="UTF-8">
+<title>${esc(titulo)}</title>
+<meta name="description" content="${esc(descricao)}">
+<meta property="og:title" content="${esc(titulo)}">
+<meta property="og:description" content="${esc(descricao)}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="JMUT News">
+<meta property="og:image" content="${esc(imagem)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(titulo)}">
+<meta name="twitter:description" content="${esc(descricao)}">
+<meta name="twitter:image" content="${esc(imagem)}">
+<meta http-equiv="refresh" content="0;url=${esc(destino)}">
+</head><body><p><a href="${esc(destino)}">${esc(titulo)}</a></p>
+<script>location.replace(${JSON.stringify(destino)});</script>
+</body></html>`;
+
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+    },
+  });
+});
