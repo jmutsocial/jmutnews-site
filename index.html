@@ -347,6 +347,19 @@ time{white-space:nowrap}
   .materia{max-width:none;padding:0}
   a{color:#000}
 }
+
+/* ===== Cartões e manchete retangulares 2026-12-26 =====
+   Cartão 4:3 e manchete 16:10 a preencher toda a borda, sem vazio lilás
+   e sem distorcer. Enquadramento seguro: centro horizontal e terço
+   superior na vertical, para preservar rostos. A página da matéria
+   mantém a foto quadrada 1:1 inteira, como decidido. */
+.foto{display:block}
+.cartao .foto{aspect-ratio:4/3;object-fit:cover;object-position:50% 30%;background:var(--roxo-escuro)}
+.cartao .foto-vazia{aspect-ratio:4/3}
+.manchete-foto .foto{aspect-ratio:16/10;object-fit:cover;object-position:50% 28%;background:var(--roxo-escuro)}
+.manchete-foto .foto-vazia{aspect-ratio:16/10}
+.materia .foto{aspect-ratio:1/1;object-fit:contain;object-position:center;background:var(--lilas)}
+.materia .foto-vazia{aspect-ratio:1/1}
 </style>
 </head>
 <body>
@@ -434,14 +447,73 @@ const EXEMPLOS = CATEGORIAS.map((c,i)=>({
   publicado_em:new Date(Date.now()-i*36e5*5).toISOString(), visualizacoes:100-i*9
 }));
 
-function fotoHtml(m, classe, principal){
+function fotoHtml(m, classe, principal, formato){
+  const retangular = formato==="cartao" || formato==="manchete";
+  const largura = formato==="manchete" ? 1280 : 1080;
+  const altura = formato==="manchete" ? 800 : (formato==="cartao" ? 810 : 1080);
   return m.foto_url
-    ? `<img class="${classe||"foto"}" src="${esc(m.foto_url)}" alt="${principal?esc(m.titulo||"Fotografia da matéria"):""}" width="1080" height="1080" loading="${principal?"eager":"lazy"}" ${principal?'fetchpriority="high"':""} decoding="async">`
+    ? `<img class="${classe||"foto"}${retangular?" foto-retangular":""}" src="${esc(m.foto_url)}" alt="${principal?esc(m.titulo||"Fotografia da matéria"):""}" width="${largura}" height="${altura}" loading="${principal?"eager":"lazy"}" ${principal?'fetchpriority="high"':""} decoding="async">`
     : `<div class="foto-vazia" role="img" aria-label="JMUT News">JMUT NEWS</div>`;
 }
+/* Fotos guardadas em quadrado com faixa lilás incorporada: nos cartões e
+   na manchete, remove só essa faixa para o retângulo preencher a borda.
+   Na página da matéria a foto continua quadrada e inteira. Se a foto for
+   externa e o navegador não deixar analisar os píxeis, fica o
+   enquadramento seguro do CSS, sem erro visível. */
+function limitesConteudo(dados, largura, altura){
+  const linhaLilas = new Array(altura).fill(0);
+  const colunaLilas = new Array(largura).fill(0);
+  for(let y=0; y<altura; y++){
+    for(let x=0; x<largura; x++){
+      const i = (y*largura + x) * 4;
+      const r = dados[i], g = dados[i+1], b = dados[i+2];
+      if(Math.abs(r-247)<13 && Math.abs(g-238)<13 && Math.abs(b-246)<13 && g<r-4){
+        linhaLilas[y]++; colunaLilas[x]++;
+      }
+    }
+  }
+  let topo=-1, base=-1, esquerda=-1, direita=-1;
+  for(let y=0; y<altura; y++) if(linhaLilas[y] < largura*0.92){ if(topo<0) topo=y; base=y; }
+  for(let x=0; x<largura; x++) if(colunaLilas[x] < altura*0.92){ if(esquerda<0) esquerda=x; direita=x; }
+  if(topo<0 || esquerda<0) return null;
+  return {topo, base, esquerda, direita};
+}
+function ajustarFotoRetangular(img){
+  if(!img || img.dataset.ajustada || !img.naturalWidth || !img.naturalHeight) return;
+  img.dataset.ajustada = "1";
+  try{
+    const escala = Math.min(1, 270/Math.max(img.naturalWidth, img.naturalHeight));
+    const l = Math.max(1, Math.round(img.naturalWidth*escala));
+    const a = Math.max(1, Math.round(img.naturalHeight*escala));
+    const amostra = document.createElement("canvas");
+    amostra.width = l; amostra.height = a;
+    const ctxA = amostra.getContext("2d", {willReadFrequently:true});
+    ctxA.drawImage(img, 0, 0, l, a);
+    const limites = limitesConteudo(ctxA.getImageData(0,0,l,a).data, l, a);
+    if(!limites) return;
+    const fracaoL = (limites.direita-limites.esquerda+1)/l;
+    const fracaoA = (limites.base-limites.topo+1)/a;
+    if(fracaoL>0.92 && fracaoA>0.92) return;
+    const margemX = img.naturalWidth*0.004, margemY = img.naturalHeight*0.004;
+    const sx = Math.max(0, limites.esquerda/escala + margemX);
+    const sy = Math.max(0, limites.topo/escala + margemY);
+    const sw = Math.min(img.naturalWidth-sx, (limites.direita-limites.esquerda+1)/escala - margemX*2);
+    const sh = Math.min(img.naturalHeight-sy, (limites.base-limites.topo+1)/escala - margemY*2);
+    if(sw<50 || sh<50) return;
+    const reducao = Math.min(1, 1080/sw);
+    const corte = document.createElement("canvas");
+    corte.width = Math.round(sw*reducao); corte.height = Math.round(sh*reducao);
+    corte.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, corte.width, corte.height);
+    img.src = corte.toDataURL("image/jpeg", .86);
+  }catch(e){ /* foto externa protegida: mantém o enquadramento CSS */ }
+}
+document.addEventListener("load", e => {
+  const img = e.target;
+  if(img && img.classList && img.classList.contains("foto-retangular")) ajustarFotoRetangular(img);
+}, true);
 function cartao(m, nivel){
   const H = nivel===2 ? "h2" : "h3";
-  return `<article class="cartao"><a href="#/materia/${encodeURIComponent(m.slug||"")}">${fotoHtml(m)}
+  return `<article class="cartao"><a href="#/materia/${encodeURIComponent(m.slug||"")}">${fotoHtml(m,"foto",false,"cartao")}
     <div class="corpo"><span class="etiqueta">${esc(m.categoria)}</span>
     <${H}>${esc(m.titulo)}</${H}><p>${esc(m.resumo)}</p>
     <div class="meta">${tempoHtml(m.publicado_em)}</div></div></a></article>`;
@@ -481,7 +553,7 @@ async function vistaInicio(){
       <p class="resumo">${esc(destaque.resumo)}</p>
       <div class="relacionadas">${relacionadas.map(m=>`<a href="#/materia/${encodeURIComponent(m.slug||"")}">${esc(m.titulo)}</a>`).join("")}</div>
       <div class="meta">JMUT News · ${tempoHtml(destaque.publicado_em)}</div>
-    </div>${String(configAtual.ao_vivo_url||"").trim() ? `<div>${embedAoVivo()}</div>` : (destaque.foto_url ? `<div><a class="manchete-foto" href="#/materia/${encodeURIComponent(destaque.slug||"")}">${fotoHtml(destaque,"foto",true)}</a></div>` : "")}</section>
+    </div>${String(configAtual.ao_vivo_url||"").trim() ? `<div>${embedAoVivo()}</div>` : (destaque.foto_url ? `<div><a class="manchete-foto" href="#/materia/${encodeURIComponent(destaque.slug||"")}">${fotoHtml(destaque,"foto",true,"manchete")}</a></div>` : "")}</section>
     ${ultimas.length ? `<div class="seccao-titulo"><h2>Últimas Notícias</h2></div>
     <section class="grelha" aria-label="Últimas Notícias">${ultimas.map(m=>cartao(m)).join("")}</section>` : ""}
     ${(porCategoria.length || maisLidas.length) ? `<div class="duas-colunas"><div>
@@ -648,7 +720,7 @@ async function carregarPainel(){
         <div class="campo"><label for="mEstado">Estado</label><select id="mEstado"><option value="publicado">Publicado</option><option value="rascunho">Rascunho</option></select></div>
       </div>
       <div class="campo"><label for="mResumo">Resumo (aparece nos cartões e na partilha) <span class="contador" id="cResumo"></span></label><input id="mResumo" maxlength="220" autocomplete="off"><p class="ajuda">Uma ou duas frases curtas e diretas. É este texto que acompanha a foto quando a matéria é partilhada.</p></div>
-      <div class="campo"><label for="mFotoFicheiro">Foto — enviar do telemóvel/computador</label><input type="file" id="mFotoFicheiro" accept="image/*"><p class="ajuda">Formato da matéria: quadrado 1:1, foto inteira sem cortar rostos. A imagem é reduzida automaticamente para carregar depressa.</p></div>
+      <div class="campo"><label for="mFotoFicheiro">Foto — enviar do telemóvel/computador</label><input type="file" id="mFotoFicheiro" accept="image/*"><p class="ajuda">Na página da matéria a foto fica quadrada 1:1 e inteira, sem cortar rostos. Nos cartões e na manchete aparece retangular a preencher a borda, com enquadramento seguro automático. A imagem é reduzida automaticamente para carregar depressa.</p></div>
       <div class="campo"><label for="mFotoUrl">ou endereço da foto (URL)</label><input id="mFotoUrl" type="url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://…"></div>
       <div id="fotoPreview"></div>
       <div class="campo"><label for="mTexto">Texto da matéria <span class="contador" id="cTexto"></span></label><textarea id="mTexto" required placeholder="Escreve aqui. Linha em branco separa parágrafos."></textarea><p class="ajuda">Texto longo mostra «Ler mais» ao leitor e abre na totalidade ao tocar.</p></div>
