@@ -7,9 +7,22 @@
 <meta name="theme-color" content="#6C1C65">
 <title>JMUT News — 24/24 na órbita da Mensagem do Último Tempo</title>
 <meta name="description" content="JMUT News: Mensagem, Entrevistas, Domingo Especial, Testemunhos, Mundo Cristão e Agenda. 24/24 na órbita da Mensagem do Último Tempo.">
-<meta property="og:title" content="JMUT News">
+<meta property="og:title" content="JMUT News — 24/24 na órbita da Mensagem do Último Tempo">
 <meta property="og:description" content="Mensagem, entrevistas, testemunhos e transmissões ao vivo.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://noticias.jmutsocial.com.br/">
+<meta property="og:site_name" content="JMUT News">
+<meta property="og:image" content="https://noticias.jmutsocial.com.br/partilha-jmut-news.jpg">
+<meta property="og:image:secure_url" content="https://noticias.jmutsocial.com.br/partilha-jmut-news.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="JMUT News — 24/24 na órbita da Mensagem do Último Tempo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="JMUT News — 24/24 na órbita da Mensagem do Último Tempo">
+<meta name="twitter:description" content="Mensagem, entrevistas, testemunhos e transmissões ao vivo.">
+<meta name="twitter:image" content="https://noticias.jmutsocial.com.br/partilha-jmut-news.jpg">
+<link rel="canonical" href="https://noticias.jmutsocial.com.br/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -64,8 +77,10 @@ img{display:block}
 .grelha{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .cartao{border:1px solid var(--linha);border-radius:12px;overflow:hidden;background:#fff}
 .cartao:hover{box-shadow:0 6px 22px rgba(108,28,101,.14)}
-.foto{aspect-ratio:16/10;object-fit:cover;width:100%}
-.foto-vazia{aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;letter-spacing:1px;background:linear-gradient(135deg,var(--roxo),#a03a96)}
+.foto{width:100%;aspect-ratio:1/1;height:auto;object-fit:contain;background:var(--lilas)}
+.manchete-foto{display:block;border-radius:14px;overflow:hidden;border:1px solid var(--linha)}
+.manchete.sem-live-sem-foto{grid-template-columns:1fr;max-width:860px}
+.foto-vazia{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;letter-spacing:1px;background:linear-gradient(135deg,var(--roxo),#a03a96)}
 .cartao .corpo{padding:12px 14px 14px}
 .cartao h3{font-size:15.5px;line-height:1.35;margin:8px 0 6px}
 .cartao p{font-size:13px;color:#4a4a55;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -104,7 +119,7 @@ footer{background:var(--roxo-escuro);color:#fff}
 .materia{width:100%;max-width:780px;margin:0 auto;padding:34px 20px 10px}
 .materia h1{font-size:clamp(28px,4.4vw,44px);line-height:1.12;font-weight:800;margin:14px 0 12px}
 .materia .foto{border-radius:14px;margin:20px 0}
-.materia .foto-vazia{border-radius:14px;margin:20px 0;aspect-ratio:16/8}
+.materia .foto-vazia{border-radius:14px;margin:20px 0}
 .materia .texto{font-size:17px;line-height:1.75;color:#26262e}
 .materia .texto p{margin-bottom:18px}
 .partilhar{display:flex;gap:10px;margin:26px 0;flex-wrap:wrap}
@@ -175,6 +190,10 @@ footer{background:var(--roxo-escuro);color:#fff}
 const SUPABASE_URL = "https://tvwxarfvymxedyiegnsr.supabase.co";
 const SUPABASE_KEY = "sb_publishable_142PfX9h9V-EAL50zp5E8g_skPUW6AI";
 const CONFIGURADO = !SUPABASE_URL.includes("COLAR_AQUI");
+/* Partilha por matéria (opcional, fase 2): depois de publicar a função
+   "partilhar" (ficheiro 03 do pacote), colar aqui o endereço dela seguido
+   de "?m=". Vazio = partilha normal com a imagem oficial do site. */
+const PARTILHA_BASE = "";
 
 const CATEGORIAS = ["Mensagem","Entrevistas","Domingo Especial","Testemunhos","Mundo Cristão","Agenda"];
 const app = document.getElementById("app");
@@ -210,7 +229,7 @@ const EXEMPLOS = CATEGORIAS.map((c,i)=>({
 
 function fotoHtml(m, classe){
   return m.foto_url
-    ? `<img class="${classe||"foto"}" src="${esc(m.foto_url)}" alt="">`
+    ? `<img class="${classe||"foto"}" src="${esc(m.foto_url)}" alt="" loading="lazy" decoding="async">`
     : `<div class="foto-vazia">JMUT NEWS</div>`;
 }
 function cartao(m){
@@ -227,7 +246,7 @@ function embedAoVivo(){
   if(yt) quadro = `<iframe src="https://www.youtube.com/embed/${yt[1]}" allowfullscreen allow="autoplay; encrypted-media"></iframe>`;
   else if(url.includes("facebook.com")) quadro = `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false" allowfullscreen allow="autoplay; encrypted-media"></iframe>`;
   else if(url) quadro = `<div class="quadro"><div class="play-grande">▶</div><b>${titulo}</b><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Assistir agora</a></div>`;
-  else quadro = `<div class="quadro"><div class="play-grande">▶</div><b>${titulo}</b><span>As transmissões ao vivo aparecem aqui.</span></div>`;
+  else return "";
   return `<div class="live-box" id="ao-vivo">${quadro}<div class="rodape-live">${titulo}</div></div>`;
 }
 
@@ -248,13 +267,13 @@ async function vistaInicio(){
   const porCategoria = CATEGORIAS.map(c=>({c, lista:materias.filter(m=>m.categoria===c).slice(0,4)})).filter(x=>x.lista.length);
   app.innerHTML = `<div class="wrap">
     ${CONFIGURADO?"":`<div class="aviso">Pré-visualização com matérias de exemplo. Liga o Supabase seguindo o LEIA-ME para publicar de verdade.</div>`}
-    <section class="manchete"><div>
+    <section class="manchete${(!String(configAtual.ao_vivo_url||"").trim() && !destaque.foto_url) ? " sem-live-sem-foto" : ""}"><div>
       <span class="etiqueta">${esc(destaque.categoria)}</span>
       <h1><a href="#/materia/${esc(destaque.slug)}">${esc(destaque.titulo)}</a></h1>
       <p class="resumo">${esc(destaque.resumo)}</p>
       <div class="relacionadas">${relacionadas.map(m=>`<a href="#/materia/${esc(m.slug)}">${esc(m.titulo)}</a>`).join("")}</div>
       <div class="meta">JMUT News · ${dataFmt(destaque.publicado_em)}</div>
-    </div><div>${embedAoVivo()}</div></section>
+    </div>${String(configAtual.ao_vivo_url||"").trim() ? `<div>${embedAoVivo()}</div>` : (destaque.foto_url ? `<div><a class="manchete-foto" href="#/materia/${esc(destaque.slug)}">${fotoHtml(destaque)}</a></div>` : "")}</section>
     <div class="seccao-titulo"><h2>Últimas Notícias</h2></div>
     <section class="grelha">${ultimas.map(cartao).join("")}</section>
     <div class="duas-colunas"><div>
@@ -296,13 +315,17 @@ async function vistaMateria(slug){
     <div class="texto">${paragrafos}</div>
     <div class="partilhar">
       <button class="btn roxo pequeno" id="btnPartilhar">Partilhar</button>
+      <a class="btn contorno pequeno" id="btnWhatsApp" target="_blank" rel="noopener">WhatsApp</a>
       <a class="btn contorno pequeno" href="#/secao/${slugCat(m.categoria)}">Mais de ${esc(m.categoria)}</a>
       <a class="btn contorno pequeno" href="#/">Voltar ao início</a>
     </div></article>`;
+  const urlPartilha = PARTILHA_BASE ? PARTILHA_BASE + encodeURIComponent(m.slug) : location.href;
+  document.getElementById("btnWhatsApp").href =
+    "https://wa.me/?text=" + encodeURIComponent(m.titulo + " — JMUT News\n" + urlPartilha);
   document.getElementById("btnPartilhar").onclick = async () => {
-    const dados = {title:m.titulo, text:m.titulo + " — JMUT News", url:location.href};
+    const dados = {title:m.titulo, text:m.titulo + " — JMUT News", url:urlPartilha};
     if(navigator.share){ try{ await navigator.share(dados); }catch(e){} }
-    else { await navigator.clipboard.writeText(location.href).catch(()=>{}); alert("Ligação copiada."); }
+    else { await navigator.clipboard.writeText(urlPartilha).catch(()=>{}); alert("Ligação copiada."); }
   };
   window.scrollTo(0,0);
 }
@@ -311,7 +334,12 @@ function aplicarConfig(){
   document.getElementById("versiculoTexto").textContent = "“" + (configAtual.versiculo||"") + "”";
   document.getElementById("versiculoRef").textContent = configAtual.versiculo_ref ? "— " + configAtual.versiculo_ref : "";
   const btn = document.getElementById("aoVivoBtn");
-  if(btn){ btn.hidden = false; btn.setAttribute("aria-disabled", String(!String(configAtual.ao_vivo_url || "").trim())); }
+  if(btn){
+    const temLive = !!String(configAtual.ao_vivo_url || "").trim();
+    btn.hidden = false;
+    btn.setAttribute("aria-disabled", String(!temLive));
+    if(temLive) btn.setAttribute("href", "#ao-vivo"); else btn.removeAttribute("href");
+  }
   try{ localStorage.setItem("jmutSiteConfig", JSON.stringify(configAtual)); }catch(e){}
 }
 
