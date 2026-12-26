@@ -315,17 +315,17 @@ async function vistaMateria(slug){
     <div class="texto">${paragrafos}</div>
     <div class="partilhar">
       <button class="btn roxo pequeno" id="btnPartilhar">Partilhar</button>
-      <a class="btn contorno pequeno" id="btnWhatsApp" target="_blank" rel="noopener">WhatsApp</a>
       <a class="btn contorno pequeno" href="#/secao/${slugCat(m.categoria)}">Mais de ${esc(m.categoria)}</a>
       <a class="btn contorno pequeno" href="#/">Voltar ao início</a>
     </div></article>`;
   const urlPartilha = PARTILHA_BASE ? PARTILHA_BASE + encodeURIComponent(m.slug) : location.href;
-  document.getElementById("btnWhatsApp").href =
-    "https://wa.me/?text=" + encodeURIComponent(m.titulo + " — JMUT News\n" + urlPartilha);
   document.getElementById("btnPartilhar").onclick = async () => {
     const dados = {title:m.titulo, text:m.titulo + " — JMUT News", url:urlPartilha};
     if(navigator.share){ try{ await navigator.share(dados); }catch(e){} }
-    else { await navigator.clipboard.writeText(urlPartilha).catch(()=>{}); alert("Ligação copiada."); }
+    else {
+      try{ await navigator.clipboard.writeText(urlPartilha); alert("Ligação copiada."); }
+      catch(e){ prompt("Copie a ligação da matéria:", urlPartilha); }
+    }
   };
   window.scrollTo(0,0);
 }
