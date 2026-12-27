@@ -2,7 +2,7 @@
 // Cloudflare Worker com static assets. Destino no repositório: worker.js (raiz)
 // O site (index.html e ficheiros da raiz) é servido como static assets;
 // só os pedidos /m/<slug> passam por este código:
-// robôs (WhatsApp, Facebook...) recebem foto grande + título + resumo;
+// robôs (WhatsApp, Facebook...) recebem foto grande + título + resumo,
 // pessoas vão diretas para a matéria. Sem segredos: chave publishable.
 
 const SUPABASE_URL = "https://tvwxarfvymxedyiegnsr.supabase.co";
@@ -37,9 +37,12 @@ async function partilha(request, url) {
     ? origem + "/#/materia/" + encodeURIComponent(slug)
     : origem + "/";
 
-  // Foto da matéria servida no domínio próprio (vem leve da função Supabase).
+  // Foto da matéria servida no domínio próprio: vem da função Supabase
+  // já retangular 1200x630 a preencher toda a borda, sem faixa lilás
+  // nem branca (regra da casa, também na partilha). O v=2 faz o
+  // WhatsApp buscar a foto nova em vez da quadrada guardada em cache.
   if (url.searchParams.get("foto") === "1" && slug) {
-    const r = await fetch(FOTO_BASE + encodeURIComponent(slug) + "&foto=1");
+    const r = await fetch(FOTO_BASE + encodeURIComponent(slug) + "&foto=1&v=2");
     const headers = {
       "Content-Type": r.headers.get("Content-Type") || "image/jpeg",
       "Cache-Control": "public, max-age=86400",
@@ -62,17 +65,14 @@ async function partilha(request, url) {
   let titulo = "JMUT News — 24/24 na órbita da Mensagem do Último Tempo";
   let descricao = "Mensagem, entrevistas, testemunhos e transmissões ao vivo.";
   let imagem = origem + "/partilha-jmut-news.jpg";
-  let tipoImagem = "image/jpeg";
   if (m) {
     titulo = m.titulo + " — JMUT News";
     descricao = m.resumo || descricao;
     if (m.foto_url) {
-      if (/^https?:\/\//.test(m.foto_url)) {
-        imagem = m.foto_url;
-        tipoImagem = "";
-      } else {
-        imagem = origem + "/m/" + encodeURIComponent(slug) + "?foto=1";
-      }
+      // Sempre pela rota da foto, mesmo foto externa: é ela que entrega
+      // o padrão 1200x630 sem bordas. Nunca o endereço cru da foto,
+      // que pode ser quadrado com faixa incorporada.
+      imagem = origem + "/m/" + encodeURIComponent(slug) + "?foto=1&v=2";
     }
   }
 
@@ -85,7 +85,9 @@ async function partilha(request, url) {
 <meta property="og:url" content="${esc(origem + "/m/" + encodeURIComponent(slug))}">
 <meta property="og:site_name" content="JMUT News">
 <meta property="og:image" content="${esc(imagem)}">
-${tipoImagem ? `<meta property="og:image:type" content="${tipoImagem}">` : ""}
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(titulo)}">
 <meta name="twitter:description" content="${esc(descricao)}">
