@@ -834,11 +834,44 @@ async function partilha(request, env, url) {
   });
 }
 
+async function sitemap(env, url) {
+  await garantirSchema(env);
+  const { results } = await env.DB.prepare(
+    `SELECT slug, updated FROM articles
+     WHERE status='publicado'
+     ORDER BY publicado_em DESC, created DESC`
+  ).all();
+  const origem = url.origin;
+  const urls = [
+    `  <url><loc>${origem}/</loc></url>`,
+    ...(results || []).map(
+      (row) =>
+        `  <url><loc>${origem}/m/${encodeURIComponent(row.slug)}</loc>${
+          row.updated
+            ? `<lastmod>${String(row.updated).slice(0, 10)}</lastmod>`
+            : ""
+        }</url>`
+    ),
+  ];
+  const xml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    urls.join("\n") +
+    `\n</urlset>\n`;
+  return new Response(xml, {
+    headers: {
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+    },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
       if (url.pathname === "/api") return await api(request, env);
+      if (url.pathname === "/sitemap.xml") return await sitemap(env, url);
       if (url.pathname === "/m" || url.pathname.startsWith("/m/")) {
         return await partilha(request, env, url);
       }
