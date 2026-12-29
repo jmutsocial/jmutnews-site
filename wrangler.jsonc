@@ -1,11 +1,23 @@
 {
   "name": "jmutnews-site",
   "main": "worker.js",
-  "compatibility_date": "2026-12-26",
+  "compatibility_date": "2026-12-28",
   "workers_dev": true,
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/m", "/m/*"]
-  }
+    "run_worker_first": [
+      "/api",
+      "/m",
+      "/m/*",
+      "/foto/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jmutnews-db",
+      "database_id": "cf0397ca-b46c-4e50-9900-522e40d19f42"
+    }
+  ]
 }
