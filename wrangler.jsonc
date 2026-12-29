@@ -11,7 +11,10 @@
       "/m",
       "/m/*",
       "/foto/*",
-      "/sitemap.xml"
+      "/sitemap.xml",
+      "/robots.txt",
+      "/privacidade.html",
+      "/termos.html"
     ]
   },
   "d1_databases": [
