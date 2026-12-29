@@ -27,7 +27,7 @@ const FOTOS_IMPORTADAS = {
     "/fotos/03-patrice-mubiayi.jpg",
   "sem-comentarios-pastor-miracle-beni-compara-vestido-da-esposa-ao-da-irma-meda":
     "/fotos/04-miracle-beni-meda.jpg",
-  "pastor-grace-mutombo-esclarece-idade-do-pregador-blanchard-ele-nao-e-menor-e-pai-e-formado":
+  "pastor-grace-mutombo-esclarece-idade-do-pregador-blanchard-ele-nao-e-menor-e-pai":
     "/fotos/05-grace-mutombo-blanchard.jpg",
   "24-de-dezembro-de-1965-o-dia-em-que-o-profeta-william-marrion-branham-partiu":
     "/fotos/06-branham-tumulo.jpg",
