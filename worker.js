@@ -633,8 +633,15 @@ async function api(request, env) {
        ORDER BY destaque DESC, publicado_em DESC, created DESC
        LIMIT 30`
     ).all();
+    const contagens = await env.DB.prepare(
+      `SELECT categoria, COUNT(*) AS total FROM articles
+       WHERE status='publicado' GROUP BY categoria`
+    ).all();
     return ok({
       materias: (r.results || []).map((row) => materiaPublica(row)),
+      categorias: (contagens.results || [])
+        .filter((row) => row.total > 0)
+        .map((row) => row.categoria),
       config: await lerConfig(env),
     });
   }
@@ -779,10 +786,6 @@ async function partilha(request, env, url) {
   if (url.searchParams.get("foto") === "1" && slug) {
     return fotoGuardada(env, slug, true);
   }
-  if (!ROBOS.test(request.headers.get("user-agent") || "")) {
-    return Response.redirect(destino, 302);
-  }
-
   await garantirSchema(env);
   const m = slug
     ? await env.DB.prepare(
@@ -791,6 +794,20 @@ async function partilha(request, env, url) {
         .bind(slug)
         .first()
     : null;
+
+  if (slug && !m) {
+    return new Response(
+      `<!DOCTYPE html><html lang="pt"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Matéria não encontrada — JMUT News</title><link rel="icon" type="image/png" sizes="512x512" href="/favicon.png"></head><body style="font-family:Arial,sans-serif;margin:0;padding:48px 20px;text-align:center;color:#2b1230"><h1 style="color:#6C1C65">Matéria não encontrada</h1><p>Esta matéria não existe ou já não está publicada.</p><p><a href="/" style="color:#6C1C65;font-weight:bold">Voltar à página inicial da JMUT News</a></p></body></html>`,
+      {
+        status: 404,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      }
+    );
+  }
+
+  if (!ROBOS.test(request.headers.get("user-agent") || "")) {
+    return Response.redirect(destino, 302);
+  }
 
   let titulo = "JMUT News — 24/24 na órbita da Mensagem do Último Tempo";
   let descricao = "Mensagem, entrevistas, testemunhos e transmissões ao vivo.";
@@ -872,6 +889,18 @@ export default {
     try {
       if (url.pathname === "/api") return await api(request, env);
       if (url.pathname === "/sitemap.xml") return await sitemap(env, url);
+      if (url.pathname === "/robots.txt") {
+        return new Response(
+          `User-agent: *\nAllow: /\n\nSitemap: ${url.origin}/sitemap.xml\n`,
+          { headers: { "Content-Type": "text/plain; charset=utf-8" } }
+        );
+      }
+      if (url.pathname === "/privacidade.html") {
+        return Response.redirect(url.origin + "/#/privacidade", 302);
+      }
+      if (url.pathname === "/termos.html") {
+        return Response.redirect(url.origin + "/#/termos", 302);
+      }
       if (url.pathname === "/m" || url.pathname.startsWith("/m/")) {
         return await partilha(request, env, url);
       }
