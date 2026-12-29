@@ -427,6 +427,8 @@ const CONFIGURADO = true;
 const PARTILHA_BASE = location.origin + "/m/";
 
 const CATEGORIAS = ["Mensagem","Entrevistas","Domingo Especial","Testemunhos","Mundo Cristão","Agenda"];
+let categoriasVisiveis = null;
+try{ const guardadas = JSON.parse(localStorage.getItem("jmutCategoriasVisiveis") || "null"); if(Array.isArray(guardadas)) categoriasVisiveis = guardadas; }catch(e){}
 const app = document.getElementById("app");
 let configAtual = {versiculo:"Lâmpada para os meus pés é a tua palavra e luz para o meu caminho.",versiculo_ref:"Salmos 119:105",ao_vivo_url:"",ao_vivo_titulo:"JMUT News ao vivo"};
 try{ const guardada = JSON.parse(localStorage.getItem("jmutSiteConfig") || "null"); if(guardada && typeof guardada === "object") configAtual = {...configAtual, ...guardada}; }catch(e){}
@@ -562,6 +564,7 @@ async function vistaInicio(){
   if(CONFIGURADO){
     const j = await api({acao:"inicio"});
     materias = j.materias || []; configAtual = {...configAtual, ...(j.config||{})};
+    if(Array.isArray(j.categorias)){ categoriasVisiveis = j.categorias; try{ localStorage.setItem("jmutCategoriasVisiveis", JSON.stringify(j.categorias)); }catch(e){} desenharMenu("inicio"); }
   } else materias = EXEMPLOS;
   materiasCache = materias;
   aplicarConfig();
@@ -1164,7 +1167,7 @@ function vistaLegal(tipo){
 function desenharMenu(ativo){
   document.getElementById("menu").innerHTML =
     `<a href="#/" class="${ativo==="inicio"?"ativo":""}" ${ativo==="inicio"?'aria-current="page"':""}>Início</a>` +
-    CATEGORIAS.map(c=>`<a href="#/secao/${slugCat(c)}" class="${ativo===slugCat(c)?"ativo":""}" ${ativo===slugCat(c)?'aria-current="page"':""}>${c}</a>`).join("");
+    CATEGORIAS.filter(c=>!categoriasVisiveis || categoriasVisiveis.includes(c) || ativo===slugCat(c)).map(c=>`<a href="#/secao/${slugCat(c)}" class="${ativo===slugCat(c)?"ativo":""}" ${ativo===slugCat(c)?'aria-current="page"':""}>${c}</a>`).join("");
   requestAnimationFrame(atualizarSetaMenu);
 }
 async function navegar(){
